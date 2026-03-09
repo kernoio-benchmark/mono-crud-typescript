@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_MULTIPLE_DATABASES: "express_db,nestjs_db,feather_db"
+    volumes:
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  express:
+    build:
+      context: ./express
+    ports:
+      - "9110:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/express_db
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  nestjs:
+    build:
+      context: ./nestjs
+    ports:
+      - "9111:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/nestjs_db
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  feather:
+    build:
+      context: ./feather
+    ports:
+      - "9112:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/feather_db
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
